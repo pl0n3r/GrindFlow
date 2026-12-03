@@ -197,7 +197,7 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
                 self.assertEqual(out.returncode, 0, out.stderr)
                 self.assertEqual(before, after)
                 lines = out.stdout.splitlines()
-                self.assertEqual(len(lines), 20, out.stdout)
+                self.assertEqual(len(lines), 23, out.stdout)
                 self.assertEqual(lines[11], "S4_DIAG_CACHE=MATCH")
                 self.assertEqual(lines[12], "S4_DIAG_CACHE_ROUTER_FILES=UNKNOWN")
                 self.assertEqual(lines[13:19], expected)
@@ -235,7 +235,7 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
         (scripts / "s4-router-diagnostics.sh").write_text(
             SCRIPT.read_text(encoding="utf8"), encoding="utf8"
         )
-        # A complete remote helper emits precisely these 20 ordered fields.
+        # A complete remote helper emits precisely these 23 ordered fields.
         valid_lines = tuple(
             f"S4_DIAG_{label}=MATCH" for label in (
                 "CHECKOUT", "ROUTE_IMPORT", "CONTROLLER_COLLECTIONS",
@@ -244,10 +244,11 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
                 "AUTOLOAD", "RELEASE_MARKER", "CACHE",
                 "CACHE_ROUTER_FILES", "CACHE_ROUTE_COLLECTIONS", "CACHE_ROUTE_PLANS",
                 "CACHE_ROUTE_AUTOMATION", "CACHE_ROUTE_PRIVACY",
-                "CACHE_ROUTE_DSR", "CACHE_ROUTE_REPORTS", "READ_ONLY",
+                "CACHE_ROUTE_DSR", "CACHE_ROUTE_REPORTS",
+                "CACHE_MATCHER_LINKAGE", "CACHE_MATCHER_REPORTS", "CACHE_MATCHER_PLANS", "READ_ONLY",
             )
         )
-        self.assertEqual(len(valid_lines), 20)
+        self.assertEqual(len(valid_lines), 23)
         for exit_code, expected, output in (
             (255, "TRANSPORT_OR_REMOTE_255", "UNSAFE_SYNTHETIC_STDOUT"),
             (1, "REMOTE_EXIT_1_EMPTY_STDOUT", ""),
@@ -258,9 +259,9 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
             (1, "REMOTE_EXIT_1", "UNSAFE_SYNTHETIC_STDOUT\nS4_DIAG_CHECKOUT=DRIFT"),
             (1, "REMOTE_EXIT_1", "S4_DIAG_CHECKOUT=DRIFT_FAKE"),
             (1, "REMOTE_EXIT_1", "S4_DIAG_CHECKOUT=DRIFT\rUNSAFE_SYNTHETIC_STDOUT"),
-            (1, "HELPER_VALID_PREFIX_01_OF_20", valid_lines[0]),
-            (1, "HELPER_VALID_PREFIX_03_OF_20", "\n".join(valid_lines[:3])),
-            (1, "HELPER_VALID_PREFIX_19_OF_20", "\n".join(valid_lines[:-1])),
+            (1, "HELPER_VALID_PREFIX_01_OF_23", valid_lines[0]),
+            (1, "HELPER_VALID_PREFIX_03_OF_23", "\n".join(valid_lines[:3])),
+            (1, "HELPER_VALID_PREFIX_22_OF_23", "\n".join(valid_lines[:-1])),
             (1, "HELPER_STARTED_EXIT_1",
              "S4_DIAG_CHECKOUT=MATCH\nUNSAFE_SYNTHETIC_STDOUT"),
             (1, "HELPER_STARTED_EXIT_1",
@@ -335,7 +336,7 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
         self.assertIn("S4_DIAG_CACHE_ROUTER_FILES=MATCH", literal.stdout)
         self.assertIn("S4_DIAG_CACHE_ROUTE_REPORTS=MATCH", literal.stdout)
         for observed in (missing, empty, opaque, no_literal, literal):
-            self.assertEqual(len(observed.stdout.splitlines()), 20, observed.stdout)
+            self.assertEqual(len(observed.stdout.splitlines()), 23, observed.stdout)
             self.assertIn("S4_DIAG_READ_ONLY=MATCH", observed.stdout)
             self.assertNotIn("S4_DIAG_CACHE_ROUTE_REPORTS=MISSING", observed.stdout)
             self.assertNotIn(str(self.root), observed.stdout + observed.stderr)
@@ -426,7 +427,8 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
             "AUTOLOAD", "RELEASE_MARKER", "CACHE",
             "CACHE_ROUTER_FILES", "CACHE_ROUTE_COLLECTIONS", "CACHE_ROUTE_PLANS",
             "CACHE_ROUTE_AUTOMATION", "CACHE_ROUTE_PRIVACY",
-            "CACHE_ROUTE_DSR", "CACHE_ROUTE_REPORTS", "READ_ONLY",
+            "CACHE_ROUTE_DSR", "CACHE_ROUTE_REPORTS",
+                "CACHE_MATCHER_LINKAGE", "CACHE_MATCHER_REPORTS", "CACHE_MATCHER_PLANS", "READ_ONLY",
         )
         remote = "\n".join(f"S4_DIAG_{field}=MATCH" for field in fields)
         result, summary = self._synthetic_workflow_inspection(remote)
@@ -434,6 +436,7 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
         exposed = (
             "CHECKOUT", "ROUTE_IMPORT", "CONTROLLER_REPORTS",
             "AUTOLOAD", "RELEASE_MARKER", "CACHE", "CACHE_ROUTER_FILES", "CACHE_ROUTE_REPORTS",
+            "CACHE_MATCHER_LINKAGE", "CACHE_MATCHER_REPORTS", "CACHE_MATCHER_PLANS",
         )
         self.assertEqual(
             result.stdout.splitlines(),
@@ -453,13 +456,16 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
             "AUTOLOAD", "RELEASE_MARKER", "CACHE",
             "CACHE_ROUTER_FILES", "CACHE_ROUTE_COLLECTIONS", "CACHE_ROUTE_PLANS",
             "CACHE_ROUTE_AUTOMATION", "CACHE_ROUTE_PRIVACY",
-            "CACHE_ROUTE_DSR", "CACHE_ROUTE_REPORTS", "READ_ONLY",
+            "CACHE_ROUTE_DSR", "CACHE_ROUTE_REPORTS",
+                "CACHE_MATCHER_LINKAGE", "CACHE_MATCHER_REPORTS", "CACHE_MATCHER_PLANS", "READ_ONLY",
         )
         valid = [f"S4_DIAG_{field}=MATCH" for field in fields]
         for case in (
             "\n".join(valid) + "\nUNSAFE_REMOTE_EXTRA",
             "\n".join([valid[0], valid[2], valid[1], *valid[3:]]),
             "\n".join(valid[:-1]) + "\nUNSAFE_REMOTE_FINAL",
+            "\n".join(valid).replace("CACHE_MATCHER_LINKAGE=MATCH", "CACHE_MATCHER_LINKAGE=UNKNOWN"),
+            "\n".join(valid).replace("CACHE_MATCHER_REPORTS=MATCH", "CACHE_MATCHER_REPORTS=DRIFT"),
         ):
             with self.subTest(case=case[-35:]):
                 result, summary = self._synthetic_workflow_inspection(case)
@@ -470,6 +476,127 @@ class S4RouterDiagnosticsTests(unittest.TestCase):
                 self.assertNotIn("UNSAFE_REMOTE_", public)
                 self.assertNotIn("UNSAFE_SYNTHETIC_STDERR", public)
                 self.assertNotIn("synthetic-private-key", public)
+
+
+    def make_matcher_fixture(self):
+        cache = self.root / "symfony/var/cache/prod"
+        compiled = cache / "ContainerAbc" / "GrindFlow_KernelProdContainer.php"
+        compiled.parent.mkdir(parents=True)
+        entry = cache / compiled.name
+        entry.write_text(r"""<?php
+if (!include __DIR__.'/ContainerAbc/GrindFlow_KernelProdContainer.php') { return; }
+return new \ContainerAbc\GrindFlow_KernelProdContainer([], __DIR__.\DIRECTORY_SEPARATOR.'ContainerAbc');
+""")
+        compiled.write_text(r"""<?php
+namespace ContainerAbc;
+class GrindFlow_KernelProdContainer extends Container {
+    public function __construct($a, $containerDir) {
+        $this->targetDir = \dirname($containerDir);
+    }
+    protected static function getRouterService($container) {
+        $instance = new \Symfony\Bundle\FrameworkBundle\Routing\Router([], '', [
+            'cache_dir' => $container->targetDir.'',
+            'debug' => false,
+            'matcher_class' => 'Symfony\\Bundle\\FrameworkBundle\\Routing\\RedirectableCompiledUrlMatcher',
+        ]);
+        return $container->services['router'] = $instance;
+    }
+}
+""")
+        framework = self.root / "symfony/vendor/symfony/framework-bundle/Routing/Router.php"
+        framework.parent.mkdir(parents=True)
+        framework.write_text(r"""<?php
+use Symfony\Component\Routing\Router as BaseRouter;
+class Router extends BaseRouter {}
+""")
+        base = self.root / "symfony/vendor/symfony/routing/Router.php"
+        base.parent.mkdir(parents=True)
+        base.write_text("""<?php
+class Router {
+    public function getMatcher() {
+        $cache = $this->getConfigCacheFactory()->cache($this->options['cache_dir'].'/url_matching_routes.php', function ($cache) {});
+        return $this->matcher = new $this->options['matcher_class'](self::getCompiledRoutes($cache->getPath()), $this->context);
+    }
+}
+""")
+        matcher = cache / "url_matching_routes.php"
+        matcher.write_text("""<?php
+return [false, [
+    '/api/admin/reports/cross-module' => [[['_route' => 'grindflow_cross_module_report']]],
+    '/api/admin/plans' => [[['_route' => 'grindflow_plan_limits_list']]],
+]];
+""")
+        return cache, entry, compiled, matcher
+
+    def assert_matcher_states(self, expected, extra_env=None):
+        out = self.run_inspection(self.sha, "--read-only", extra_env=extra_env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual([line for line in out.stdout.splitlines()
+                          if line.startswith("S4_DIAG_CACHE_MATCHER_")],
+                         [f"S4_DIAG_CACHE_MATCHER_{field}={state}"
+                          for field, state in zip(("LINKAGE", "REPORTS", "PLANS"), expected)])
+        self.assertNotIn("UNSAFE_SYNTHETIC", out.stdout + out.stderr)
+        self.assertNotIn(str(self.root), out.stdout + out.stderr)
+        return out
+
+    def test_static_linkage_ignores_decoy_and_does_not_write(self):
+        cache, entry, compiled, matcher = self.make_matcher_fixture()
+        before = {p: p.read_bytes() for p in self.root.joinpath("symfony").rglob("*") if p.is_file()}
+        self.assert_matcher_states(("MATCH", "MATCH", "MATCH"))
+        self.assertEqual(before, {p: p.read_bytes() for p in self.root.joinpath("symfony").rglob("*") if p.is_file()})
+        original = matcher.read_text()
+        (cache / "decoy_matcher.php").write_text(original)
+        matcher.write_text("\n".join(line for line in original.splitlines() if "cross-module" not in line))
+        self.assert_matcher_states(("MATCH", "MISSING", "MATCH"))
+        matcher.unlink()
+        self.assert_matcher_states(("MISSING", "UNKNOWN", "UNKNOWN"))
+
+    def test_static_linkage_fails_closed_on_ambiguous_unsafe_inputs(self):
+        cache, entry, compiled, matcher = self.make_matcher_fixture()
+        unknown = ("UNKNOWN",) * 3
+        original = compiled.read_text()
+        compiled.write_text(original.replace("$container->targetDir.''", "$container->getDynamicDir()"))
+        self.assert_matcher_states(unknown)
+        compiled.write_text(original)
+        other = cache / "ContainerOther"
+        other.mkdir()
+        self.assert_matcher_states(unknown)
+        other.rmdir()
+        original = matcher.read_text()
+        matcher.unlink()
+        outside = self.root / "UNSAFE_SYNTHETIC_OUTSIDE.php"
+        outside.write_text(original)
+        matcher.symlink_to(outside)
+        self.assert_matcher_states(unknown)
+        matcher.unlink()
+        matcher.write_bytes(b"x" * (1024 * 1024 + 1))
+        self.assert_matcher_states(unknown)
+        matcher.write_text(original)
+        matcher.chmod(0)
+        self.addCleanup(lambda: matcher.chmod(0o600))
+        self.assert_matcher_states(unknown)
+        matcher.chmod(0o600)
+        matcher.write_text(original.replace("return [", "file_put_contents('UNSAFE_SYNTHETIC_EXECUTED', 'x');\nreturn [", 1))
+        self.assert_matcher_states(unknown)
+        self.assertFalse((self.root / "UNSAFE_SYNTHETIC_EXECUTED").exists())
+        matcher.write_text(original)
+        # A path embedded in a comment or string is not a PHP route entry.
+        matcher.write_text(original.replace("    '/api/admin/reports/cross-module'", "    // '/api/admin/reports/cross-module'"))
+        self.assert_matcher_states(("MATCH", "MISSING", "MATCH"))
+        matcher.write_text(original)
+        entry.write_text(entry.read_text().replace("include __DIR__.", "include $dynamic."))
+        self.assert_matcher_states(unknown)
+
+    def test_static_parser_hostile_stdout_is_rejected(self):
+        self.make_matcher_fixture()
+        bin_dir = self.root / "parser-stubs"
+        bin_dir.mkdir()
+        stub = bin_dir / "python3"
+        stub.write_text("#!/bin/bash\nprintf '%s\\n' 'UNSAFE_SYNTHETIC_PARSER'\n")
+        stub.chmod(0o700)
+        self.assert_matcher_states(("UNKNOWN",) * 3,
+                                   {"PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", "")})
+
 
 if __name__ == "__main__":
     unittest.main()

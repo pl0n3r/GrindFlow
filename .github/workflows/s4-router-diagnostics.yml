@@ -82,7 +82,8 @@ jobs:
             CONTROLLER_REPORTS COMPOSER_LOCK AUTOLOAD RELEASE_MARKER
             CACHE CACHE_ROUTER_FILES CACHE_ROUTE_COLLECTIONS CACHE_ROUTE_PLANS
             CACHE_ROUTE_AUTOMATION CACHE_ROUTE_PRIVACY CACHE_ROUTE_DSR
-            CACHE_ROUTE_REPORTS READ_ONLY
+            CACHE_ROUTE_REPORTS CACHE_MATCHER_LINKAGE CACHE_MATCHER_REPORTS
+            CACHE_MATCHER_PLANS READ_ONLY
           )
           if diagnostics="$(ssh -T -p "$SSH_PORT" -i "$secret_dir/key" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
@@ -146,11 +147,23 @@ jobs:
               echo '::error::Unexpected diagnostics category'; exit 1
             fi
           done
-          # Only eight strictly validated categories are printed to workflow logs.
+          # Static linkage must precede and constrain the two route hints.
+          for idx in "${!expected[@]}"; do
+            case "${expected[$idx]}" in
+              CACHE_MATCHER_LINKAGE) linkage_state="${observed[$idx]#*=}"
+                [[ "$linkage_state" != DRIFT ]] || exit 1 ;;
+              CACHE_MATCHER_REPORTS|CACHE_MATCHER_PLANS)
+                state="${observed[$idx]#*=}"
+                [[ "$state" != DRIFT && ( "$linkage_state" == MATCH || "$state" == UNKNOWN ) ]] || {
+                  echo '::error::Inconsistent static matcher evidence'; exit 1;
+                } ;;
+            esac
+          done
+          # Only allowlisted, strictly validated categories are printed to workflow logs.
           # All other remote output remains private; no host, SSH or identity fields.
           for idx in "${!expected[@]}"; do
             case "${expected[$idx]}" in
-              CHECKOUT|ROUTE_IMPORT|CONTROLLER_REPORTS|AUTOLOAD|RELEASE_MARKER|CACHE|CACHE_ROUTER_FILES|CACHE_ROUTE_REPORTS)
+              CHECKOUT|ROUTE_IMPORT|CONTROLLER_REPORTS|AUTOLOAD|RELEASE_MARKER|CACHE|CACHE_ROUTER_FILES|CACHE_ROUTE_REPORTS|CACHE_MATCHER_LINKAGE|CACHE_MATCHER_REPORTS|CACHE_MATCHER_PLANS)
                 printf '%s\n' "${observed[$idx]}" ;;
             esac
           done
@@ -159,7 +172,7 @@ jobs:
             echo
             printf '%s\n' "${observed[@]}"
             echo
-            echo 'Categories only: this report is not production acceptance.'
+            echo 'Categories only: static matcher linkage is not evidence of the effective web process or production acceptance.'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Revalidate exact main after remote read-only inspection
