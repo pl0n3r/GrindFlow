@@ -14,7 +14,7 @@ permissions:
 jobs:
   factory-policy:
     name: Factory policy
-    uses: pl0n3r/factory/.github/workflows/politica.yml@ac3480dc88abe5bd8072845fc2f1cd12c5041765
+    uses: pl0n3r/factory/.github/workflows/politica.yml@7197ff10281762fb9f7e897bf15f768f45823438
     with:
       factory_ref: ac3480dc88abe5bd8072845fc2f1cd12c5041765
       pr_number: ${{ github.event.pull_request.number }}
