@@ -12,6 +12,7 @@ reviews:
     base_branches:
       - main
   path_filters:
+    - "**/package-lock.json"
     - "!vendor/**"
     - "!node_modules/**"
     - "!storage/**"
